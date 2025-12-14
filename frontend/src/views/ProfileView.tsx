@@ -3,8 +3,9 @@ import ErrorMessage from '../components/ErrorMessage'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ProfileForm, User } from '../types'
 // import { use } from 'react'
-import { updateProfile } from '../api/DevTreeApi'
+import { updateProfile, uploadImage } from '../api/DevTreeApi'
 import { toast } from 'sonner'
+import type React from 'react'
 
 export default function ProfileView() {
 
@@ -36,9 +37,36 @@ export default function ProfileView() {
             console.log(data)
         }
     })
+    const uploadImageMutation = useMutation({
+        mutationFn: uploadImage,
+        onError:(error) => {
+            toast.error(error.message)
+        },
+        onSuccess: (data) => {
+            //console.log(data);
+            //Optimisctic Updates
+            queryClient.setQueryData(['user'],(prevData:User)=>{
+                return{
+                    ...prevData,
+                    image: data
+                }
+            })
+            //permite modificar los objetos cacheados, no espera a que se invalide los queries,
+            //si no que se escribe el objeto que esta en memoria, dandole un comportamiento mas rapido
+        }
+    })
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>)=>{
+        if(e.target.files){//puede ser que el usuario haga el cambio pero no suba el archivo
+            uploadImageMutation.mutate(e.target.files[0])
+        }
+    }
 
     const handleUserProfileForm = (formData: ProfileForm) => {
-        updateProfileMutation.mutate(formData)
+        const user: User = queryClient.getQueryData(['user'])!
+        user.description = formData.description
+        user.handle = formData.handle
+        updateProfileMutation.mutate(user)
     }
 
     return (
@@ -85,7 +113,7 @@ export default function ProfileView() {
                     name="handle"
                     className="border-none bg-slate-100 rounded-lg p-2"
                     accept="image/*"
-                    onChange={ () => {} }
+                    onChange={handleChange}
                 />
             </div>
 
